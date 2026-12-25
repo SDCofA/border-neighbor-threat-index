@@ -68,12 +68,12 @@ class BNTIAnalyzer:
         "Bulgaria": r"\b(?:bulgaria|bulgarian|sofia|varna|burgas|plovdiv|radev)\b",
     }
     DETERMINISTIC_CATEGORY_PATTERNS = (
-        ("military_conflict", r"\b(?:airstrike|air\s+strike|missile|rocket\s+attack|artillery|shelling|drone\s+strike|armed\s+clash|ground\s+operation|military\s+offensive|ceasefire\s+violat|fighter\s+jet|warship|troop\s+deploy|bombardment|killed\s+in\s+strike|frontline)\b"),
-        ("terrorism", r"\b(?:terroris|suicide\s+bomb|car\s+bomb|ied\b|isis|islamic\s+state|pkk|ypg|militant\s+attack|extremist\s+cell|hostage\s+crisis|assassination\s+attempt)\b"),
-        ("border_security", r"\b(?:border\s+clash|border\s+crossing|border\s+closure|border\s+guard|border\s+incursion|border\s+security|airspace\s+violation|maritime\s+incursion|arms\s+smuggl|drug\s+traffick|illegal\s+crossing|checkpoint\s+attack|frontier\s+fortif)\b"),
-        ("political_instability", r"\b(?:coup|martial\s+law|state\s+of\s+emergency|mass\s+protest|riot\s+police|tear\s+gas|parliament\s+dissolv|cabinet\s+collapse|impeach|constitutional\s+crisis|violent\s+unrest)\b"),
-        ("humanitarian_crisis", r"\b(?:refugee\s+influx|displaced\s+families|famine|humanitarian\s+corridor|humanitarian\s+crisis|aid\s+blockade|mass\s+evacuation|cholera\s+outbreak)\b"),
-        ("diplomatic_tensions", r"\b(?:sanction|summons\s+ambassador|expels\s+diplomat|diplomatic\s+row|embassy\s+clos|bilateral\s+tension|warns\s+against|condemns\s+incursion|retaliatory\s+measure|maritime\s+dispute)\b"),
+        ("military_conflict", r"\b(?:airstrike|air\s+strike|strikes?\s+target|reported\s+strike|missile|rocket\s+attack|artillery|shelling|drone\s+strike|armed\s+clash|ground\s+operation|military\s+offensive|military\s+action|ceasefire\s+violat|fighter\s+jet|warship|troop\s+deploy|bombardment|killed\s+in\s+(?:strike|attack|raid|clash)|frontline|militia\s+stronghold|attack\s+on\s+[\w\s]{1,25}vehicles|επιθέσεις|αεροπορικ|πύραυλ|هجوم|غارة|قصف)\b"),
+        ("terrorism", r"\b(?:terroris|suicide\s+bomb|car\s+bomb|car\s+explod|bomb\s+blast|explosion\s+kills|killed\s+after\s+car\s+explod|ied\b|isis|islamic\s+state|pkk|ypg|kataeb\s+hezbollah|militant\s+attack|extremist\s+cell|hostage\s+crisis|assassination|τρομοκρατ|انفجار|إرهاب)\b"),
+        ("border_security", r"\b(?:border\s+clash|border\s+crossing|border\s+closure|border\s+guard|border\s+incursion|border\s+security|airspace\s+violation|maritime\s+incursion|arms\s+smuggl|drug\s+traffick|illegal\s+crossing|checkpoint\s+attack|frontier\s+fortif|security\s+alert|tanker\s+attack|επιθέσεις\s+σε\s+τάνκερ|حدود)\b"),
+        ("political_instability", r"\b(?:coup|martial\s+law|state\s+of\s+emergency|mass\s+protest|protests?\s+intensif|riot\s+police|tear\s+gas|parliament\s+dissolv|cabinet\s+collapse|impeach|constitutional\s+crisis|violent\s+unrest|sentenced\s+to\s+death|disrupt\s+[\w\s]{1,20}airport|протест|διαδηλ|احتجاج)\b"),
+        ("humanitarian_crisis", r"\b(?:refugee\s+influx|displaced\s+families|famine|humanitarian\s+corridor|humanitarian\s+crisis|aid\s+blockade|mass\s+evacuation|cholera\s+outbreak|prison\s+torture|لاجي|نازح)\b"),
+        ("diplomatic_tensions", r"\b(?:sanction|summons\s+ambassador|expels\s+diplomat|diplomatic\s+row|embassy\s+clos|bilateral\s+tension|warns\s+against|condemns\s+incursion|retaliatory\s+measure|maritime\s+dispute|nuclear\s+program|κυρώσεις|عقوبات)\b"),
         ("trade_agreement", r"\b(?:trade\s+agreement|free\s+trade|normalization\s+deal|peace\s+treaty|reopens\s+border|transit\s+corridor\s+deal|bilateral\s+cooperation\s+pact|signed\s+memorandum)\b"),
     )
     IMPORTANCE_WEIGHTS = {
