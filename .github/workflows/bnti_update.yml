@@ -79,6 +79,7 @@ jobs:
         OPENROUTER_API_KEY_BACKUP: ${{ secrets.OPENROUTER_API_KEY_BACKUP }}
         OPENROUTER_MODEL: openrouter/free
         OPENROUTER_BATCH_SIZE: '25'
+        BNTI_ALLOW_DETERMINISTIC_FALLBACK: 'true'
 
     - name: Verify Fresh Snapshot
       run: python scripts/check_snapshot_health.py bnti_data.json --max-age-minutes 20

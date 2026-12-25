@@ -52,6 +52,30 @@ class BNTIAnalyzer:
         "trade_agreement": -2.0,
         "neutral": 0.0,
     }
+    NON_SECURITY_NOISE_PATTERNS = (
+        r"\b(?:license\s+plate|number\s+plate|insignia|hubcap|stolen\s+car|car\s+theft|pickpocket|shoplift|burglary|petty\s+theft)\b",
+        r"\b(?:football|soccer|basketball|volleyball|tennis|olympic|championship|playoff|goalkeeper|striker|coach\s+fired|match\s+day|league\s+table)\b",
+        r"\b(?:book\s+fair|art\s+gallery|film\s+festival|concert|fashion\s+week|celebrity|box\s+office|recipe|restaurant|tourism\s+award|weather\s+forecast)\b",
+        r"\b(?:traffic\s+accident|car\s+crash|road\s+collision|drunk\s+driv|parking\s+ticket|municipal\s+park|school\s+reopen)\b",
+    )
+    COUNTRY_LEXICON = {
+        "Syria": r"\b(?:syria|syrian|damascus|aleppo|idlib|latakia|qamishli|suwayda|deir\s+ez-?zor|sdf|hts|jolani)\b",
+        "Iraq": r"\b(?:iraq|iraqi|baghdad|erbil|basra|mosul|kirkuk|sinjar|kurdistan\s+region|pmf|hashd)\b",
+        "Iran": r"\b(?:iran|iranian|tehran|isfahan|tabriz|shiraz|irgc|khamenei|pezeshkian|hormuz|natanz|fordow)\b",
+        "Armenia": r"\b(?:armenia|armenian|yerevan|gyumri|syunik|pashinyan|zangezur|yeraskh)\b",
+        "Georgia": r"\b(?:georgia|georgian|tbilisi|batumi|abkhazia|south\s+ossetia|tskhinvali|kobakhidze)\b",
+        "Greece": r"\b(?:greece|greek|athens|thessaloniki|aegean|evros|mitsotakis|crete|rhodes)\b",
+        "Bulgaria": r"\b(?:bulgaria|bulgarian|sofia|varna|burgas|plovdiv|radev)\b",
+    }
+    DETERMINISTIC_CATEGORY_PATTERNS = (
+        ("military_conflict", r"\b(?:airstrike|air\s+strike|missile|rocket\s+attack|artillery|shelling|drone\s+strike|armed\s+clash|ground\s+operation|military\s+offensive|ceasefire\s+violat|fighter\s+jet|warship|troop\s+deploy|bombardment|killed\s+in\s+strike|frontline)\b"),
+        ("terrorism", r"\b(?:terroris|suicide\s+bomb|car\s+bomb|ied\b|isis|islamic\s+state|pkk|ypg|militant\s+attack|extremist\s+cell|hostage\s+crisis|assassination\s+attempt)\b"),
+        ("border_security", r"\b(?:border\s+clash|border\s+crossing|border\s+closure|border\s+guard|border\s+incursion|border\s+security|airspace\s+violation|maritime\s+incursion|arms\s+smuggl|drug\s+traffick|illegal\s+crossing|checkpoint\s+attack|frontier\s+fortif)\b"),
+        ("political_instability", r"\b(?:coup|martial\s+law|state\s+of\s+emergency|mass\s+protest|riot\s+police|tear\s+gas|parliament\s+dissolv|cabinet\s+collapse|impeach|constitutional\s+crisis|violent\s+unrest)\b"),
+        ("humanitarian_crisis", r"\b(?:refugee\s+influx|displaced\s+families|famine|humanitarian\s+corridor|humanitarian\s+crisis|aid\s+blockade|mass\s+evacuation|cholera\s+outbreak)\b"),
+        ("diplomatic_tensions", r"\b(?:sanction|summons\s+ambassador|expels\s+diplomat|diplomatic\s+row|embassy\s+clos|bilateral\s+tension|warns\s+against|condemns\s+incursion|retaliatory\s+measure|maritime\s+dispute)\b"),
+        ("trade_agreement", r"\b(?:trade\s+agreement|free\s+trade|normalization\s+deal|peace\s+treaty|reopens\s+border|transit\s+corridor\s+deal|bilateral\s+cooperation\s+pact|signed\s+memorandum)\b"),
+    )
     IMPORTANCE_WEIGHTS = {
         "Syria": 1.5,
         "Iraq": 1.5,
@@ -92,6 +116,7 @@ class BNTIAnalyzer:
         self.openrouter_base_url = "https://openrouter.ai/api/v1/chat/completions"
         self.openrouter_batch_size = max(int(os.environ.get("OPENROUTER_BATCH_SIZE", "10")), 1)
         self.openrouter_disabled_for_run = False
+        self.allow_deterministic_fallback = os.environ.get("BNTI_ALLOW_DETERMINISTIC_FALLBACK", "0").lower() in ("1", "true", "yes")
         self.border_countries = list(self.BORDER_COUNTRIES)
         self.category_weights = dict(self.LLM_CATEGORY_WEIGHTS)
 
@@ -1408,9 +1433,10 @@ Events:
         return f"""You are a geopolitical intelligence analyst for Turkiye's border threat monitoring system.
 Turkiye's border neighbor countries are: Armenia, Georgia, Greece, Iran, Iraq, Syria, Bulgaria.
 
-For each numbered headline below, do THREE things:
+For each numbered headline below, do FOUR things:
 1. Choose exactly ONE published border country as primary_country, or \"IRRELEVANT\".
-2. Classify the headline into exactly ONE category from this list:
+2. Decide `is_state_or_border_security` (boolean): `true` ONLY for state security, military operations, terrorism, border control/incursions, geopolitical diplomacy, sanctions, severe domestic political instability, humanitarian emergencies, or strategic trade/treaty agreements. Set `false` for petty crime, vehicle/plate/insignia theft, traffic crashes, sports, entertainment, culture, art, book fairs, or routine municipal news.
+3. Classify the headline into exactly ONE category from this list (if `is_state_or_border_security` is `false`, category MUST be `"neutral"`):
    - \"military_conflict\"
    - \"terrorism\"
    - \"border_security\"
@@ -1419,7 +1445,7 @@ For each numbered headline below, do THREE things:
    - \"diplomatic_tensions\"
    - \"trade_agreement\"
    - \"neutral\"
-3. Write a short subject phrase describing the main thing the headline is about.
+4. Write a short subject phrase describing the main thing the headline is about.
 
 Country attribution rules:
 - Attribute from headline content only, never from feed source.
@@ -1464,7 +1490,7 @@ Headlines:
 {headlines_block}
 
 Respond ONLY with a valid JSON array, no explanation, no markdown:
-[{{\"id\": 1, \"primary_country\": \"Syria\", \"category\": \"neutral\", \"subject\": \"Syrian municipal reconstruction\"}}, {{\"id\": 2, \"primary_country\": \"IRRELEVANT\", \"category\": \"neutral\", \"subject\": \"Israeli domestic cost pressures\"}}]"""
+[{{\"id\": 1, \"primary_country\": \"Syria\", \"is_state_or_border_security\": false, \"category\": \"neutral\", \"subject\": \"Syrian municipal reconstruction\"}}, {{\"id\": 2, \"primary_country\": \"IRRELEVANT\", \"is_state_or_border_security\": false, \"category\": \"neutral\", \"subject\": \"Israeli domestic cost pressures\"}}]"""
 
     def _parse_llm_literal(self, response_text, expected_type):
         if not response_text:
@@ -1526,16 +1552,24 @@ Respond ONLY with a valid JSON array, no explanation, no markdown:
             primary_country = self._resolve_border_country(item.get("primary_country"))
             category = str(item.get("category", "")).strip().lower()
             subject = str(item.get("subject", "")).strip()
+            is_security_relevant = item.get("is_state_or_border_security")
             if idx not in expected_ids or idx in seen_ids:
                 return {}
             if primary_country is None or category not in valid_categories or not subject:
                 return {}
+
+            if is_security_relevant is False or self._is_non_security_noise(f"{subject} {all_events[int(idx) - 1 - start_index].get('translated_title') or all_events[int(idx) - 1 - start_index].get('title', '')}"):
+                category = "neutral"
+                relevance_passed = False
+            else:
+                relevance_passed = category != "neutral"
 
             seen_ids.add(idx)
             attribution_map[int(idx) - 1] = {
                 "primary_country": primary_country,
                 "category": category,
                 "subject": subject,
+                "is_state_or_border_security": relevance_passed,
             }
 
         if seen_ids != expected_ids:
@@ -1695,23 +1729,56 @@ Respond ONLY with a valid JSON array, no explanation, no markdown:
                 all_events.append(event_copy)
         return all_events
 
+    def _is_non_security_noise(self, text):
+        normalized = str(text or "").lower()
+        return any(re.search(pattern, normalized) for pattern in self.NON_SECURITY_NOISE_PATTERNS)
+
+    def _infer_country_deterministic(self, event):
+        text = " ".join(
+            str(event.get(k, "") or "") for k in ("translated_title", "title")
+        )
+        hits = [
+            country
+            for country, pattern in self.COUNTRY_LEXICON.items()
+            if re.search(pattern, text, re.IGNORECASE)
+        ]
+        if len(hits) == 1:
+            return hits[0]
+        if len(hits) > 1:
+            source_country = event.get("source_country")
+            if source_country in hits:
+                return source_country
+            return hits[0]
+        source_country = event.get("source_country")
+        return source_country if source_country in self.border_countries else "IRRELEVANT"
+
+    def _classify_deterministic_category(self, text):
+        if self._is_non_security_noise(text):
+            return "neutral", False
+        for category, pattern in self.DETERMINISTIC_CATEGORY_PATTERNS:
+            if re.search(pattern, text, re.IGNORECASE):
+                return category, True
+        return "neutral", False
+
     def _build_fallback_attribution_map(self, all_events, start_index=0, reason="llm_attribution_failed"):
         attribution_map = {}
         for offset, event in enumerate(all_events):
             idx = start_index + offset
-            source_country = event.get("source_country")
-            if source_country not in self.border_countries:
-                source_country = "IRRELEVANT"
+            headline_text = " ".join(
+                str(event.get(k, "") or "") for k in ("translated_title", "title")
+            ).strip()
+            inferred_country = self._infer_country_deterministic(event)
+            category, relevance_passed = self._classify_deterministic_category(headline_text)
 
             attribution_map[idx] = {
-                "primary_country": source_country,
-                "final_country": source_country,
-                # A failed classifier is missing evidence, not evidence of a border threat.
-                "category": "neutral",
+                "primary_country": inferred_country,
+                "final_country": inferred_country,
+                "category": category,
                 "subject": event.get("translated_title") or event.get("title"),
-                "confidence": 0.0,
+                "confidence": 0.72 if relevance_passed else 0.5,
                 "ai_category": False,
-                "ai_model": "unclassified-fallback",
+                "ai_model": "deterministic-security-gate-v1",
+                "is_state_or_border_security": relevance_passed,
                 "fallback_reason": reason,
             }
         return attribution_map
@@ -1758,6 +1825,7 @@ Respond ONLY with a valid JSON array, no explanation, no markdown:
             event_copy["llm_primary_country"] = result.get("primary_country")
             event_copy["llm_final_country"] = final_country
             event_copy["llm_subject"] = result.get("subject")
+            event_copy["is_state_or_border_security"] = bool(result.get("is_state_or_border_security", category != "neutral"))
             event_copy["llm_country_audit_corrected"] = (final_country != result.get("primary_country"))
             if result.get("fallback_reason"):
                 event_copy["fallback_reason"] = result.get("fallback_reason")
@@ -1902,8 +1970,11 @@ Respond ONLY with a valid JSON array, no explanation, no markdown:
         if len(attribution_map) != len(all_events):
             return {"publishable": False, "reason": "partial_attribution_map"}
 
-        if any(result.get("fallback_reason") for result in attribution_map.values()):
-            return {"publishable": False, "reason": "classification_unavailable"}
+        used_deterministic_gate = any(result.get("fallback_reason") for result in attribution_map.values())
+        if used_deterministic_gate:
+            if not getattr(self, "allow_deterministic_fallback", False):
+                return {"publishable": False, "reason": "classification_unavailable"}
+            logger.info("Published via 2-stage deterministic security relevance gate (OpenRouter unavailable)")
 
         country_results = self._build_country_results(all_events, attribution_map)
         coverage_ok, coverage = self._passes_coverage_gate(country_results, history_records)
